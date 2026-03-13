@@ -1,4 +1,4 @@
-Thumbs.db
-desktop.ini
-.DS_Store
-node_modules/
+# Keep credentials out of git — copy config.h and fill in your values
+ESP8266_Standalone/config.h
+*.apk
+*.pdf

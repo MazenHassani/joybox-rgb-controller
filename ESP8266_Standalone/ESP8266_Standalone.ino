@@ -1,85 +1,105 @@
+/*
+ * JoyBox ESP8266 Standalone Sketch
+ * ---------------------------------
+ * Blynk joystick (V1) controls a 4-wheel robot via L298N motor driver.
+ * DHT11 sensor reads temperature (V3) and humidity (V2) and reports to Blynk.
+ * Water pump on D6 is turned on at startup (active-HIGH relay).
+ *
+ * Copy config.h and fill in your Blynk token and WiFi credentials before flashing.
+ */
+
 #include <ESP8266WiFi.h>
 #include <BlynkSimpleEsp8266.h>
 #include <dht.h>
 
+#include "config.h"
+
 dht DHT;
 
-char auth[] = "200bbee9f50c4f588ab724efab8f60dd";
+// --- Motor helpers ---
 
-char ssid[] = "Amena iphone";
-char pass[] = "1234abcd";
-
-int in1 = D4;
-int in2 = D3;
-int in3 = D2;
-int in4 = D1;
-
-int water = D6;
-#define DHT11_PIN D5
-
-void forward (){
-  digitalWrite(in1, HIGH);
-  digitalWrite(in2, LOW);
-  digitalWrite(in3, LOW);
-  digitalWrite(in4, HIGH);
-}
-void backward (){
-  digitalWrite(in1, LOW);
-  digitalWrite(in2, HIGH);
-  digitalWrite(in3, HIGH);
-  digitalWrite(in4, LOW);
-}
-void left (){
-  digitalWrite(in1, HIGH);
-  digitalWrite(in2, LOW);
-  digitalWrite(in3, HIGH);
-  digitalWrite(in4, LOW);
-}
-void right (){
-  digitalWrite(in1, LOW);
-  digitalWrite(in2, HIGH);
-  digitalWrite(in3, LOW);
-  digitalWrite(in4, HIGH);
-}
-void Stop (){
-  digitalWrite(in1, LOW);
-  digitalWrite(in2, LOW);
-  digitalWrite(in3, LOW);
-  digitalWrite(in4, LOW);
+void forward() {
+  digitalWrite(PIN_IN1, HIGH);
+  digitalWrite(PIN_IN2, LOW);
+  digitalWrite(PIN_IN3, LOW);
+  digitalWrite(PIN_IN4, HIGH);
 }
 
-BLYNK_WRITE(V1){
+void backward() {
+  digitalWrite(PIN_IN1, LOW);
+  digitalWrite(PIN_IN2, HIGH);
+  digitalWrite(PIN_IN3, HIGH);
+  digitalWrite(PIN_IN4, LOW);
+}
+
+void left() {
+  digitalWrite(PIN_IN1, HIGH);
+  digitalWrite(PIN_IN2, LOW);
+  digitalWrite(PIN_IN3, HIGH);
+  digitalWrite(PIN_IN4, LOW);
+}
+
+void right() {
+  digitalWrite(PIN_IN1, LOW);
+  digitalWrite(PIN_IN2, HIGH);
+  digitalWrite(PIN_IN3, LOW);
+  digitalWrite(PIN_IN4, HIGH);
+}
+
+void Stop() {
+  digitalWrite(PIN_IN1, LOW);
+  digitalWrite(PIN_IN2, LOW);
+  digitalWrite(PIN_IN3, LOW);
+  digitalWrite(PIN_IN4, LOW);
+}
+
+// --- Blynk joystick (V1) ---
+// Joystick reports x and y in range 0–1023; centre is ~512.
+// Zones:
+//   Forward  — x: 255–768,    y: 0–255      (joystick pushed up)
+//   Backward — x: 255–768,    y: 768–1024   (joystick pushed down)
+//   Left     — x: 768–1024,   y: 255–768    (joystick pushed right → left motor forward)
+//   Right    — x: 0–255,      y: 255–768    (joystick pushed left  → right motor forward)
+//   Stop     — everything else (centre/diagonal)
+
+BLYNK_WRITE(VPIN_JOYSTICK) {
   int x = param[0].asInt();
   int y = param[1].asInt();
 
-  if (x>255 && x<768 && y>768 && y<1024) backward();
-  else if (x>255 && x<768 && y>=0 && y<255) forward();
-  else if (x>768 && x<1024 && y>255 && y<768) left();
-  else if (x>=0 && x<255 && y>255 && y<768) right();
-  else Stop();
+  if      (x > 255 && x < 768 && y > 768 && y < 1024) backward();
+  else if (x > 255 && x < 768 && y >= 0  && y < 255)  forward();
+  else if (x > 768 && x < 1024 && y > 255 && y < 768) left();
+  else if (x >= 0  && x < 255  && y > 255 && y < 768) right();
+  else                                                  Stop();
 }
 
-BLYNK_READ(V2){
-  int chk = DHT.read11(DHT11_PIN);
-  Blynk.virtualWrite(V2, DHT.humidity);
+// --- DHT11 humidity (V2) ---
+BLYNK_READ(VPIN_HUMIDITY) {
+  DHT.read11(PIN_DHT);
+  Blynk.virtualWrite(VPIN_HUMIDITY, DHT.humidity);
 }
 
-BLYNK_READ(V3){
-  Blynk.virtualWrite(V3, DHT.temperature);
+// --- DHT11 temperature (V3) ---
+BLYNK_READ(VPIN_TEMP) {
+  Blynk.virtualWrite(VPIN_TEMP, DHT.temperature);
 }
 
-void setup(){
+// --- Setup ---
+void setup() {
   Serial.begin(115200);
-  pinMode(in1, OUTPUT);
-  pinMode(in2, OUTPUT);
-  pinMode(in3, OUTPUT);
-  pinMode(in4, OUTPUT);
-  pinMode(water, OUTPUT);
-  
-  digitalWrite(water, HIGH);
-  Blynk.begin(auth, ssid, pass);
+
+  pinMode(PIN_IN1,  OUTPUT);
+  pinMode(PIN_IN2,  OUTPUT);
+  pinMode(PIN_IN3,  OUTPUT);
+  pinMode(PIN_IN4,  OUTPUT);
+  pinMode(PIN_WATER, OUTPUT);
+
+  digitalWrite(PIN_WATER, HIGH); // turn water pump on at boot
+
+  Blynk.begin(BLYNK_AUTH_TOKEN, WIFI_SSID, WIFI_PASS);
 }
 
-void loop(){
+// --- Loop ---
+void loop() {
   Blynk.run();
 }
